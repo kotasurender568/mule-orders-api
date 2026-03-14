@@ -1,0 +1,20 @@
+{
+  "minMuleVersion": "4.4.0",
+  "secureProperties": [],
+  "configs": [
+    "orders-api.xml",
+    "global-config.xml"
+  ],
+  "redeploymentEnabled": true,
+  "name": "orders-api",
+  "classLoaderModelLoaderDescriptor": {
+    "id": "mule",
+    "attributes": {
+      "exportedResources": []
+    }
+  },
+  "bundleDescriptorLoader": {
+    "id": "mule",
+    "attributes": {}
+  }
+}

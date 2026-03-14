@@ -1,0 +1,97 @@
+#%RAML 1.0
+title: Orders API
+version: v1
+baseUri: http://localhost:8081/api
+
+types:
+  Order:
+    type: object
+    properties:
+      orderId: string
+      customerName: string
+      product: string
+      quantity: integer
+      totalAmount: number
+      status: string
+      orderDate: datetime
+
+/orders:
+  get:
+    description: Get list of all orders
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              [
+                {
+                  "orderId": "ORD001",
+                  "customerName": "John Doe",
+                  "product": "Laptop",
+                  "quantity": 1,
+                  "totalAmount": 1200.00,
+                  "status": "Pending",
+                  "orderDate": "2026-03-12T10:30:00Z"
+                },
+                {
+                  "orderId": "ORD002",
+                  "customerName": "Jane Smith",
+                  "product": "Mouse",
+                  "quantity": 2,
+                  "totalAmount": 50.00,
+                  "status": "Completed",
+                  "orderDate": "2026-03-11T14:20:00Z"
+                }
+              ]
+  
+  post:
+    description: Create a new order
+    body:
+      application/json:
+        type: Order
+        example: |
+          {
+            "orderId": "ORD003",
+            "customerName": "Bob Johnson",
+            "product": "Keyboard",
+            "quantity": 1,
+            "totalAmount": 75.00,
+            "status": "Pending",
+            "orderDate": "2026-03-12T12:00:00Z"
+          }
+    responses:
+      201:
+        body:
+          application/json:
+            example: |
+              {
+                "message": "Order created successfully",
+                "orderId": "ORD003"
+              }
+      400:
+        body:
+          application/json:
+            example: |
+              {
+                "error": "Invalid order data"
+              }
+
+  /{orderId}:
+    delete:
+      description: Delete an order by ID
+      responses:
+        200:
+          body:
+            application/json:
+              example: |
+                {
+                  "message": "Order deleted successfully",
+                  "orderId": "ORD001"
+                }
+        404:
+          body:
+            application/json:
+              example: |
+                {
+                  "error": "Order not found"
+                }

@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd">
+
+    <!-- APIKit Router Configuration -->
+    <apikit:config name="orders-api-config" api="resource::api/orders-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+
+    <!-- Main API Flow -->
+    <flow name="orders-api-main">
+        <http:listener config-ref="HTTP_Listener_config" path="/api/*" doc:name="HTTP Listener">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:router config-ref="orders-api-config" doc:name="APIKit Router" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "Bad Request",
+  message: error.description
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "Resource Not Found",
+  message: error.description
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "Method Not Allowed",
+  message: error.description
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="ANY">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  error: "Internal Server Error",
+  message: error.description
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">500</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+
+    <!-- GET /orders - Get list of orders -->
+    <flow name="get:\orders:orders-api-config">
+        <logger level="INFO" doc:name="Logger" message="GET /orders - Fetching all orders" />
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+[
+  {
+    "orderId": "ORD001",
+    "customerName": "John Doe",
+    "product": "Laptop",
+    "quantity": 1,
+    "totalAmount": 1200.00,
+    "status": "Pending",
+    "orderDate": "2026-03-12T10:30:00Z"
+  },
+  {
+    "orderId": "ORD002",
+    "customerName": "Jane Smith",
+    "product": "Mouse",
+    "quantity": 2,
+    "totalAmount": 50.00,
+    "status": "Completed",
+    "orderDate": "2026-03-11T14:20:00Z"
+  },
+  {
+    "orderId": "ORD003",
+    "customerName": "Bob Johnson",
+    "product": "Keyboard",
+    "quantity": 1,
+    "totalAmount": 75.00,
+    "status": "Shipped",
+    "orderDate": "2026-03-10T09:15:00Z"
+  }
+]]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <logger level="INFO" doc:name="Logger" message="Successfully retrieved #[sizeOf(payload)] orders" />
+    </flow>
+
+    <!-- POST /orders - Create a new order -->
+    <flow name="post:\orders:application\json:orders-api-config">
+        <logger level="INFO" doc:name="Logger" message="POST /orders - Creating new order" />
+        <ee:transform doc:name="Store Order Data">
+            <ee:message>
+            </ee:message>
+            <ee:variables>
+                <ee:set-variable variableName="orderData"><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <logger level="INFO" doc:name="Logger" message="Order data received: #[vars.orderData]" />
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  "message": "Order created successfully",
+  "orderId": vars.orderData.orderId,
+  "status": "Created",
+  "timestamp": now()
+}]]></ee:set-payload>
+            </ee:message>
+            <ee:variables>
+                <ee:set-variable variableName="httpStatus">201</ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <logger level="INFO" doc:name="Logger" message="Order created: #[payload.orderId]" />
+    </flow>
+
+    <!-- DELETE /orders/{orderId} - Delete an order -->
+    <flow name="delete:\orders\(orderId):orders-api-config">
+        <logger level="INFO" doc:name="Logger" message="DELETE /orders/#[attributes.uriParams.orderId] - Deleting order" />
+        <ee:transform doc:name="Transform Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  "message": "Order deleted successfully",
+  "orderId": attributes.uriParams.orderId,
+  "status": "Deleted",
+  "timestamp": now()
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <logger level="INFO" doc:name="Logger" message="Order deleted: #[attributes.uriParams.orderId]" />
+    </flow>
+
+</mule>
+
+<!-- Made with Bob -->
